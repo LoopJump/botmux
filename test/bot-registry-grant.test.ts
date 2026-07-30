@@ -64,6 +64,14 @@ describe('bot-registry grant additions', () => {
     expect(cfgs[3].brandLabel).toBeUndefined();         // non-string ignored
   });
 
+  it('parses wideSendCard only as strict boolean true (else undefined)', () => {
+    expect(parseBotConfigsFromText(JSON.stringify([{ larkAppId: 'ws1', larkAppSecret: 's', wideSendCard: true }]))[0].wideSendCard).toBe(true);
+    for (const bad of [false, 'true', 1, undefined]) {
+      const c = parseBotConfigsFromText(JSON.stringify([{ larkAppId: 'ws2', larkAppSecret: 's', wideSendCard: bad }]));
+      expect(c[0].wideSendCard).toBeUndefined();
+    }
+  });
+
   it('getOwnerOpenId returns first ou_ in resolvedAllowedUsers', () => {
     registerBot({ larkAppId: 'a2', larkAppSecret: 's', cliId: 'claude-code', allowedUsers: ['x@y.com', 'ou_owner', 'ou_2'] });
     expect(getOwnerOpenId('a2')).toBe('ou_owner');

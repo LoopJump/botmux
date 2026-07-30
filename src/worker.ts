@@ -91,7 +91,7 @@ import {
   type SessionMcpRuntimeManifest,
 } from './core/plugins/mcp/session-runtime.js';
 import { prepareCliPluginGeneration } from './core/plugins/cli-generation.js';
-import { loadBotConfigs, resolveBrandLabel, type BotConfig } from './bot-registry.js';
+import { loadBotConfigs, resolveBrandLabel, resolveWideSendCard, type BotConfig } from './bot-registry.js';
 import { readGlobalConfig } from './global-config.js';
 import {
   deriveTerminalViewToken,
@@ -6689,6 +6689,7 @@ async function spawnCli(
     // to read the cred file from.
     if (cfg.larkAppSecret) sessionEnv.BOTMUX_LARK_APP_SECRET = cfg.larkAppSecret;
     if (cfg.brand) sessionEnv.BOTMUX_LARK_BRAND = cfg.brand;
+    if (resolveWideSendCard(cfg.larkAppId)) sessionEnv.BOTMUX_WIDE_SEND_CARD = 'true';
     const chatBotDiscovery = resolveChatBotDiscoveryConfig();
     sessionEnv.BOTMUX_LARK_LIST_BOTS_API_ENABLED = chatBotDiscovery.listBotsApiEnabled ? 'true' : 'false';
     sessionEnv.BOTMUX_LARK_LIST_BOTS_API_TIMEOUT_MS = String(chatBotDiscovery.listBotsApiTimeoutMs);
@@ -7337,6 +7338,7 @@ async function spawnCli(
     const bl = resolveBrandLabel(cfg.larkAppId);
     if (typeof bl === 'string') childEnv.BOTMUX_BRAND_LABEL = bl;
   }
+  if (resolveWideSendCard(cfg.larkAppId)) childEnv.BOTMUX_WIDE_SEND_CARD = 'true';
   // NOTE: under read isolation `botmux send` gets this bot's secret from the worker-
   // written cred FILE in its BOT_HOME (send-cred.json, see sendCredFilePath) located
   // via the BOTMUX_LARK_APP_ID above — NOT from the env. The secret is deliberately kept OUT

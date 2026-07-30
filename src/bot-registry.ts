@@ -872,6 +872,16 @@ export interface BotConfig {
    * 名册。可从 dashboard Bot Defaults 页或 `/config displayName` 修改，热更新。
    */
   displayName?: string;
+  /**
+   * Widen auto-generated `botmux send` reply cards. When enabled, the built-in
+   * interactive-card path emits Feishu v2 `width_mode:'fill'` +
+   * `wide_screen_mode:true` for better long-text/code/table readability.
+   *
+   * This affects only botmux's own rendered reply cards, not raw
+   * `--card-file/--card-json` payloads (those stay exactly user-authored).
+   * Missing/false preserves the legacy default-width send card.
+   */
+  wideSendCard?: boolean;
   cliId: CliId;
   cliPathOverride?: string;
   /**
@@ -1363,6 +1373,7 @@ export function __testOnly_resetBotRegistry(): void {
   loadedConfigPath = undefined;
   oncallChatCache = null;
   brandLabelCache = null;
+  wideSendCardCache = null;
 }
 
 // Wire the i18n lookup so `localeForBot()` can resolve per-bot locale without
@@ -1635,6 +1646,7 @@ export function isChatOncallBoundForAnyBot(chatId: string): boolean {
 // Per-bot brand label, mtime-cached for the disk fallback. Keyed by larkAppId →
 // the configured value (undefined when the bot has no brandLabel key).
 let brandLabelCache: { mtimeMs: number; map: Map<string, string | undefined> } | null = null;
+let wideSendCardCache: { mtimeMs: number; map: Map<string, boolean> } | null = null;
 
 /** Resolve the bots.json path the same way loadBotConfigs does, without
  *  requiring the registry to have been loaded (works in one-shot CLI processes
@@ -1684,6 +1696,39 @@ export function resolveBrandLabel(larkAppId: string): string | undefined {
     return brandLabelCache.map.get(larkAppId);
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Whether this bot widens botmux's AUTO-GENERATED `botmux send` reply card.
+ * Honours a sandbox/riff env override first (same rationale as brandLabel),
+ * then the in-memory registry, then an mtime-cached bots.json read.
+ */
+export function resolveWideSendCard(larkAppId: string): boolean {
+  if (process.env.BOTMUX_LARK_APP_ID === larkAppId && process.env.BOTMUX_WIDE_SEND_CARD === 'true') {
+    return true;
+  }
+  const inMem = bots.get(larkAppId);
+  if (inMem) return inMem.config.wideSendCard === true;
+  const path = loadedConfigPath ?? botsConfigDiskPath();
+  if (!path) return false;
+  try {
+    const stat = statSync(path);
+    if (!wideSendCardCache || wideSendCardCache.mtimeMs !== stat.mtimeMs) {
+      const raw = JSON.parse(readFileSync(path, 'utf-8'));
+      const map = new Map<string, boolean>();
+      if (Array.isArray(raw)) {
+        for (const e of raw) {
+          if (e && typeof e.larkAppId === 'string') {
+            map.set(e.larkAppId, e.wideSendCard === true);
+          }
+        }
+      }
+      wideSendCardCache = { mtimeMs: stat.mtimeMs, map };
+    }
+    return wideSendCardCache.map.get(larkAppId) === true;
+  } catch {
+    return false;
   }
 }
 
@@ -2094,6 +2139,7 @@ export function parseBotConfigsFromText(jsonText: string): BotConfig[] {
       brand: entry.brand === 'lark' ? 'lark' : undefined,
       name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : undefined,
       displayName: typeof entry.displayName === 'string' && entry.displayName.trim() ? entry.displayName.trim() : undefined,
+      wideSendCard: entry.wideSendCard === true || undefined,
       cliId: entry.cliId ?? 'claude-code',
       cliPathOverride: entry.cliPathOverride,
       wrapperCli: typeof entry.wrapperCli === 'string' && entry.wrapperCli.trim()

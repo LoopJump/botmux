@@ -802,6 +802,31 @@ describe('resolveBrandLabel — sandbox env-first (footer role name fix)', () =>
   });
 });
 
+describe('resolveWideSendCard — sandbox env-first', () => {
+  let mod: Awaited<ReturnType<typeof freshImport>>;
+  const saved = {
+    app: process.env.BOTMUX_LARK_APP_ID,
+    wide: process.env.BOTMUX_WIDE_SEND_CARD,
+  };
+  beforeEach(async () => { mod = await freshImport(); });
+  afterEach(() => {
+    if (saved.app === undefined) delete process.env.BOTMUX_LARK_APP_ID; else process.env.BOTMUX_LARK_APP_ID = saved.app;
+    if (saved.wide === undefined) delete process.env.BOTMUX_WIDE_SEND_CARD; else process.env.BOTMUX_WIDE_SEND_CARD = saved.wide;
+  });
+
+  it('returns true from the injected env flag for the own appId', () => {
+    process.env.BOTMUX_LARK_APP_ID = 'app_sbx';
+    process.env.BOTMUX_WIDE_SEND_CARD = 'true';
+    expect(mod.resolveWideSendCard('app_sbx')).toBe(true);
+  });
+
+  it('ignores env when the appId is not the current process bot', () => {
+    process.env.BOTMUX_LARK_APP_ID = 'app_self';
+    process.env.BOTMUX_WIDE_SEND_CARD = 'true';
+    expect(mod.resolveWideSendCard('app_other')).toBe(false);
+  });
+});
+
 // ─── getAllBots ────────────────────────────────────────────────────────────
 
 describe('getAllBots', () => {

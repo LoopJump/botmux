@@ -83,6 +83,7 @@ import { expandHomePath, invalidWorkingDirs } from './utils/working-dir.js';
 import { firstPositional } from './cli/arg-utils.js';
 import { isColdResumeDormant, sessionListDisposition } from './cli/session-list-liveness.js';
 import { dispatchPrimaryMessage, findStdinAliasAttachment, normalizeInteractiveCardInput, sendFileAttachments, sendVideoAttachments, shouldSendAsPureVideo, validateVideoAttachments } from './cli/send-dispatch.js';
+import { buildBotmuxSendCardConfig } from './cli/send-card-config.js';
 import { dispatchDeferredTopicSend, type DeferredScheduleRunData } from './cli/deferred-topic-send.js';
 import { resolveDaemonEnv } from './cli/daemon-lifecycle-env.js';
 import { buildPm2SpawnCommand } from './cli/pm2-command.js';
@@ -5917,7 +5918,7 @@ function withCustomCardMentionFooter(
 import { buildImageCardElements, brandFooterSegment, prepareCardMarkdown, type LocalHomeLinkMode } from './im/lark/md-card.js';
 import { applyInlineMentions } from './im/lark/inline-mentions.js';
 import { renderBrandTemplate } from './im/lark/brand-template.js';
-import { resolveBrandLabel } from './bot-registry.js';
+import { resolveBrandLabel, resolveWideSendCard } from './bot-registry.js';
 import { config } from './config.js';
 import {
   resolveQuoteTarget,
@@ -6143,6 +6144,7 @@ function riffModeSession(opts: { evenWithLocalSessions?: boolean } = {}): { sess
   }
 
   const brand = process.env.BOTMUX_LARK_BRAND as 'feishu' | 'lark' | undefined;
+  const wideSendCard = process.env.BOTMUX_WIDE_SEND_CARD === 'true';
   // Only trust a real message id as the thread anchor — chat-scope sessions
   // anchor on the chat id (oc_…), which must NOT be used as a reply target.
   const rootEnv = process.env.BOTMUX_ROOT_MESSAGE_ID;
@@ -6160,6 +6162,7 @@ function riffModeSession(opts: { evenWithLocalSessions?: boolean } = {}): { sess
     larkAppId: appId,
     larkAppSecret: appSecret,
     brand,
+    wideSendCard,
     cliId: 'riff',
     allowedUsers: [],
   } as unknown as import('./bot-registry.js').BotConfig;
@@ -7386,7 +7389,7 @@ async function cmdSend(rest: string[]): Promise<void> {
 
       const cardJson = JSON.stringify({
         schema: '2.0',
-        config: { update_multi: true },
+        config: buildBotmuxSendCardConfig(resolveWideSendCard(appId)),
         body: { direction: 'vertical', elements },
       });
       messageId = await dispatchPrimary(cardJson, 'interactive');
